@@ -237,6 +237,13 @@ QtObject {
     mergeShell()
   }
 
+  function reloadTheme(): void {
+    // The state directory may not have existed when the watcher started.
+    themeNameFile.watchChanges = false
+    themeNameFile.watchChanges = true
+    themeNameFile.reload()
+  }
+
   property FileView themeNameFile: FileView {
     id: themeNameFile
     path: root.stateHome + "/nomarchy/current/theme.name"
