@@ -239,13 +239,13 @@ QtObject {
 
   function reloadTheme(): void {
     // The state directory may not have existed when the watcher started.
-    themeNameFile.watchChanges = false
-    themeNameFile.watchChanges = true
-    themeNameFile.reload()
+    themeNameView.watchChanges = false
+    themeNameView.watchChanges = true
+    themeNameView.reload()
   }
 
   property FileView themeNameFile: FileView {
-    id: themeNameFile
+    id: themeNameView
     path: root.stateHome + "/nomarchy/current/theme.name"
     watchChanges: true
     onFileChanged: reload()
