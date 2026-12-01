@@ -355,7 +355,7 @@ Item {
     return ""
   }
 
-  // The saved name is all there is to a theme switch: Commons.Color watches it and reads themes/<name>/.
+  // Reload after saving: the state directory may not have existed when Color began watching it.
   function applyTheme(name: var): var {
     themeNameFile.setText(String(name) + "\n")
   }
@@ -505,6 +505,7 @@ Item {
     id: themeNameFile
     path: root.stateHome + "/nomarchy/current/theme.name"
     printErrors: false
+    onSaved: Commons.Color.reloadTheme()
   }
 
   Component.onCompleted: refreshThemeRows()
