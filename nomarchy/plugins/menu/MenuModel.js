@@ -423,6 +423,24 @@ function summonAction(action) {
   return { id: match[1], payload: match[2] || "{}" }
 }
 
+function sessionAction(action) {
+  var match = /^nomarchy-session (lock|sleep|signOut|restart|shutdown)$/.exec(String(action || ""))
+  return match ? match[1] : ""
+}
+
+function applySelected(root, id, action) {
+  if (!id) { root.cancel(); return }
+
+  // Keep the row visible while ControlCenter waits for a second press.
+  var session = sessionAction(action)
+  if (session && !root.runAction(action)) return
+
+  root.applySerial = root.requestSerial
+  root.opened = false
+  root.filterText = ""
+  if (!session) root.runAction(action)
+}
+
 
 // Multi-select requests return stable values, without icons, in option order.
 function dmenuValue(option) {
@@ -732,8 +750,8 @@ function openRoute(root, initialMenu) {
   var id = root.resolveRoute(initialMenu)
   var entry = item(root.items, id)
   if (entry && entry.kind === "action" && entry.action && !entry.provider) {
-    root.cancel()
-    root.runAction(entry.action)
+    if (sessionAction(entry.action)) root.openExistingMenu(entry.parent || "root")
+    root.applySelected(id, entry.action)
     return "ok"
   }
   if (entry && entry.kind === "link" && entry.target) id = entry.target

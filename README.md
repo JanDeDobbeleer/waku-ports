@@ -131,7 +131,6 @@ Fix findings in the code. Do not add `qmllint disable` comments. Values qmlsc ca
 objects, `try`/`catch`, `for...of`) belong in a `.pragma library` JavaScript helper next to the QML that
 uses it, as `start12\Data.js` does.
 
-`.github/workflows/qml.yml` runs the same check on every pull request, one job per port. For Copilot CLI
-sessions, `.github/hooks/qml-checks.json` lints each QML or JavaScript file an agent edits and reports
-findings straight back. When the agent ends a turn, it runs lint, runtime and perf for every port the branch
-changed and sends the agent back while they fail.
+`.github/workflows/qml.yml` runs the same check on every pull request, one job per port. Local checks
+are opt-in: agents must obtain explicit user approval before running lint, runtime, perf, or tests.
+There are no automatic checks after edits or at the end of an agent turn.

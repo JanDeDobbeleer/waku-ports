@@ -12,7 +12,7 @@ Validates the ports. Three steps, each fails on any finding:
 
   .\tools\check.ps1                                   everything, every port
   .\tools\check.ps1 -Port celeste -Step lint          one port, one step
-  .\tools\check.ps1 -File celeste\shell.qml,a\b.qml   lint just these files (used by the hooks)
+  .\tools\check.ps1 -File celeste\shell.qml,a\b.qml   lint just these files
 
 The engine and the QML type metadata come from the latest waku release
 (downloaded by tools\fetch-waku.ps1 into .cache\). Override them with WAKU_CHECK_EXE (waku.exe)
@@ -426,7 +426,7 @@ if ($File) {
     Invoke-Lint $byPort $waku $qtBin
   }
   # Shell runs share the desktop (hotkeys, the taskbar zone), so concurrent checks
-  # (parallel agent sessions, hooks) take turns here. Lint runs need no turn.
+  # (parallel check sessions) take turns here. Lint runs need no turn.
   $runs = [Threading.Mutex]::new($false, 'Local\waku-ports-check-runs')
   if (('runtime' -in $Step -or 'perf' -in $Step) -and $Port) {
     try { [void]$runs.WaitOne() } catch [Threading.AbandonedMutexException] { }
