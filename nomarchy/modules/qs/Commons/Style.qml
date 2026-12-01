@@ -268,9 +268,9 @@ QtObject {
   // ---------------------------------------------------------- typography
   //
   // Themes can override per-token via [font] in shell.toml.
-  property string fontFamily: "CaskaydiaMono Nerd Font"
+  property string fontFamily: "CaskaydiaMono NF"
 
-  property string resolvedFontFamily: "CaskaydiaMono Nerd Font"
+  property string resolvedFontFamily: "CaskaydiaMono NF"
 
   // The only sanity floor is 1px. Themes and users can make this as large
   // as they like; if the shell gets ridiculous, that's their call.
