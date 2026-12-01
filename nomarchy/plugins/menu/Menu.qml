@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
+import waku.services as S
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -153,7 +154,11 @@ Item {
   }
   property bool deleteConfirmOpen: false
   property var deleteTarget: null
-  onOpenedChanged: if (!opened) { deleteConfirmOpen = false; deleteTarget = null }
+  onOpenedChanged: if (!opened) {
+    deleteConfirmOpen = false
+    deleteTarget = null
+    S.ControlCenter.cancelAction()
+  }
   // Bound to the central [menu] section in shell.toml via Commons.Color.qml.
   // Each color already includes its alpha companion (composed in the
   // singleton), so consumers can drop them straight into a Rectangle.
@@ -212,20 +217,24 @@ Item {
   FileView { id: selectionResultFile; printErrors: false }
   FileView { id: doneResultFile; printErrors: false }
 
-  function runAction(action: var): var {
+  function runAction(action: var): bool {
     var command = String(action || "")
-    if (!command) return
+    if (!command) return true
+
+    var session = MenuModel.sessionAction(command)
+    if (session) return S.ControlCenter.requestAction(session)
 
     if (command === "nomarchy-wallpaper-theme") {
       WindowsSearch.activateWallpaperTheme(root.shell)
-      return
+      return true
     }
 
     var summon = MenuModel.summonAction(command)
-    if (summon && root.shell && root.shell.summon(summon.id, summon.payload)) return
+    if (summon && root.shell && root.shell.summon(summon.id, summon.payload)) return true
 
     // Menu actions name the port folder as $NOMARCHY_PATH; the shell no longer exports it.
     Quickshell.execDetached(["cmd.exe", "/c", command.split("$NOMARCHY_PATH").join(root.nomarchyPath.replace(/\\/g, "/"))])
+    return true
   }
 
   // Menu rows only surface their detail while a search is narrowing them;
@@ -822,12 +831,7 @@ Item {
   }
 
   function applySelected(id: var, action: var): var {
-    if (!id) { cancel(); return }
-
-    applySerial = requestSerial
-    opened = false
-    filterText = ""
-    root.runAction(action)
+    MenuModel.applySelected(root, id, action)
   }
 
   function cancel(): var {
@@ -1294,6 +1298,8 @@ Item {
               readonly property bool hasCursor: root.cursorActive && row.index === root.selectedIndex
               readonly property bool isApp: row.kind === "app"
               readonly property bool hasIcon: row.icon.length > 0 || row.isApp
+              readonly property bool pending: S.ControlCenter.pendingAction !== ""
+                && S.ControlCenter.pendingAction === MenuModel.sessionAction(row.action)
 
               width: ListView.view.width
               height: root.rowHeightForDetail(row.detail)
@@ -1361,7 +1367,7 @@ Item {
                   id: labelText
                   textFormat: Text.PlainText
                   width: parent.width
-                  text: row.label
+                  text: row.pending ? Commons.I18n.t("common.confirm") + ": " + row.label : row.label
                   color: row.hasCursor ? root.selectedText : root.foreground
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.heading

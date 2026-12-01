@@ -19,9 +19,9 @@
   "setup.windows-settings": {"icon": "󰒓", "label": "Windows Settings", "action": "explorer.exe ms-settings:"},
   "about": {"icon": "", "label": "About", "action": "explorer.exe ms-settings:about"},
   "system": {"icon": "", "label": "System", "aliases": ["power-menu"]},
-  "system.lock": {"icon": "", "label": "Lock", "action": "rundll32.exe user32.dll,LockWorkStation"},
-  "system.sleep": {"icon": "󰒲", "label": "Sleep", "action": "rundll32.exe powrprof.dll,SetSuspendState 0,1,0"},
-  "system.logout": {"icon": "󰍃", "label": "Sign out", "action": "shutdown.exe //l"},
-  "system.reboot": {"icon": "󰜉", "label": "Restart", "action": "shutdown.exe //r //t 0"},
-  "system.shutdown": {"icon": "󰐥", "label": "Shut down", "action": "shutdown.exe //s //t 0"}
+  "system.lock": {"icon": "", "label": "Lock", "action": "nomarchy-session lock"},
+  "system.sleep": {"icon": "󰒲", "label": "Sleep", "action": "nomarchy-session sleep"},
+  "system.logout": {"icon": "󰍃", "label": "Sign out", "action": "nomarchy-session signOut"},
+  "system.reboot": {"icon": "󰜉", "label": "Restart", "action": "nomarchy-session restart"},
+  "system.shutdown": {"icon": "󰐥", "label": "Shut down", "action": "nomarchy-session shutdown"}
 }

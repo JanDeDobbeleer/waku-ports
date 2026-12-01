@@ -2,7 +2,7 @@
 
 Upstream's menu has 423 entries that drive Arch, pacman, Hyprland, systemd and nomarchy-* scripts. The
 Windows menu keeps the root layout (Apps, Setup, About, System) and swaps each action for something
-that runs here: shell panels, ms-settings: pages, and shutdown/rundll32. Icons come from upstream
+that runs here: shell panels, ms-settings: pages, and native session actions. Icons come from upstream
 where an entry exists.
 
   python -I tools/build-menu.py
@@ -59,11 +59,11 @@ ENTRIES = [
     ("setup.windows-settings", "Windows Settings", "\U000f0493", "explorer.exe ms-settings:", {}),
     ("about", "About", None, "explorer.exe ms-settings:about", {}),
     ("system", "System", None, None, {"aliases": ["power-menu"]}),
-    ("system.lock", "Lock", None, "rundll32.exe user32.dll,LockWorkStation", {}),
-    ("system.sleep", "Sleep", "\U000f04b2", "rundll32.exe powrprof.dll,SetSuspendState 0,1,0", {}),
-    ("system.logout", "Sign out", None, "shutdown.exe //l", {}),
-    ("system.reboot", "Restart", None, "shutdown.exe //r //t 0", {}),
-    ("system.shutdown", "Shut down", None, "shutdown.exe //s //t 0", {}),
+    ("system.lock", "Lock", None, "nomarchy-session lock", {}),
+    ("system.sleep", "Sleep", "\U000f04b2", "nomarchy-session sleep", {}),
+    ("system.logout", "Sign out", None, "nomarchy-session signOut", {}),
+    ("system.reboot", "Restart", None, "nomarchy-session restart", {}),
+    ("system.shutdown", "Shut down", None, "nomarchy-session shutdown", {}),
 ]
 
 lines = []
