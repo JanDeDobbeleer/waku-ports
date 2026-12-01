@@ -1,0 +1,15 @@
+const assert = require("node:assert/strict")
+const power = require("../plugins/panels/power/Model.js")
+
+assert.equal(power.profileLabel("power-saver"), "Best power efficiency")
+assert.equal(power.profileLabel("balanced"), "Balanced")
+assert.equal(power.profileLabel("performance"), "Best performance")
+assert.equal(power.profileLabel("power-saver", key => key), "power.modeBestEfficiency")
+assert.equal(power.profileLabel("performance", key => key), "power.modeBestPerformance")
+assert.equal(power.batteryReadings({ isPresent: true, percentage: 0.8, healthSupported: true, healthPercentage: 91.4 }).health, "91%")
+assert.equal(power.batteryReadings({ isPresent: true, percentage: 0.8, healthSupported: false, healthPercentage: 0 }).health, undefined)
+let refreshes = 0
+power.refreshHistory({ refreshHistory() { refreshes++ } })
+power.refreshHistory({})
+assert.equal(refreshes, 1)
+assert.equal(power.historyDuration(3900), "1h 5m")

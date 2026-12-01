@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell.Services.UPower
+import waku.services as S
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -17,7 +18,9 @@ Panel {
   // permits — needed for the togglePercentage method below.
   manageIpc: false
   readonly property var batteryInfo: Model.batteryReadings(UPower.displayDevice)
-  readonly property var profiles: Model.profileNames(PowerProfiles.hasPerformanceProfile)
+  readonly property var batteryHistory: Model.field(UPower.backend, "batteryHistory") || ({})
+  readonly property var historyColumns: Model.field(batteryHistory, "columns") || []
+  readonly property var profiles: S.ControlCenter.powerModeAvailable ? Model.profileNames(PowerProfiles.hasPerformanceProfile) : []
   readonly property string activeProfile: Model.profileName(PowerProfiles.profile, profileValues())
   property int profileIndex: 0
   property bool cursorActive: false
@@ -148,8 +151,6 @@ Panel {
     return modeLabel()
   }
 
-  // The battery readings and power modes are live properties of the engine's
-  // UPower and PowerProfiles, so there is nothing to poll.
   function setProfile(profile: string): void {
     if (!profile) return
     PowerProfiles.profile = Model.profileValue(profile, profileValues())
@@ -181,6 +182,8 @@ Panel {
         return
       }
 
+      S.ControlCenter.refresh()
+      Model.refreshHistory(UPower.backend)
       let idx = profiles.indexOf(activeProfile)
       profileIndex = idx >= 0 ? idx : 0
       cursorActive = false
@@ -192,6 +195,20 @@ Panel {
   visible: batteryPresent
   implicitWidth: batteryPresent ? button.implicitWidth : 0
   implicitHeight: batteryPresent ? button.implicitHeight : 0
+
+  Timer {
+    interval: 5000
+    running: root.opened && root.batteryPresent
+    repeat: true
+    onTriggered: S.ControlCenter.refresh()
+  }
+
+  Timer {
+    interval: 60000
+    running: root.opened && root.batteryPresent
+    repeat: true
+    onTriggered: Model.refreshHistory(UPower.backend)
+  }
 
   // Rotate the status phrase while the panel is open and we're in a
   // rotating state (charging or on battery). The text swap is wrapped in a
@@ -402,7 +419,11 @@ Panel {
             width: (statsRow.width - statsRow.spacing) / 2
             spacing: Style.spacing.labelGap
             InfoPair { label: Commons.I18n.t("power.batterySize"); value: root.reading(Model.field(root.batteryInfo, "size")) }
-            InfoPair { label: Commons.I18n.t("power.chargeCycles"); value: root.reading(Model.field(root.batteryInfo, "cycles")) || "—" }
+            InfoPair {
+              visible: Model.field(root.batteryInfo, "health") !== undefined
+              label: Commons.I18n.t("power.batteryHealth")
+              value: root.reading(Model.field(root.batteryInfo, "health"))
+            }
           }
 
           Column {
@@ -415,6 +436,78 @@ Panel {
             InfoPair {
               label: root.chargeThresholdActive ? Commons.I18n.t("power.batteryState") : (root.discharging ? Commons.I18n.t("power.discharging") : Commons.I18n.t("power.charging"))
               value: root.chargeThresholdActive ? Commons.I18n.t("power.holding") : (root.batteryFull ? "-" : root.reading(Model.field(root.batteryInfo, "rate")))
+            }
+          }
+        }
+
+        PanelSeparator {
+          visible: Model.sequenceLength(root.historyColumns) > 0
+          foreground: root.contentForeground
+        }
+
+        Column {
+          visible: Model.sequenceLength(root.historyColumns) > 0
+          width: parent.width
+          spacing: Style.space(10)
+
+          PanelSectionHeader {
+            text: Commons.I18n.t("power.batteryHistory")
+            foreground: root.contentForeground
+            fontFamily: root.contentFontFamily
+          }
+
+          Row {
+            id: historyChart
+            width: parent.width
+            height: Style.space(55)
+            spacing: Style.space(1)
+
+            Repeater {
+              model: root.historyColumns
+              Item {
+                id: historySlot
+                required property var modelData
+                width: (historyChart.width - historyChart.spacing * 23) / 24
+                height: historyChart.height
+                readonly property real level: Number(Model.field(modelData, "level"))
+                readonly property real plugged: Number(Model.field(modelData, "plugged"))
+                readonly property bool measured: Model.field(modelData, "measured") === true
+                Rectangle {
+                  anchors.bottom: powerLine.top
+                  width: parent.width
+                  height: historySlot.level >= 0 ? Math.max(Style.space(1), (historySlot.height - powerLine.height - Style.space(2)) * historySlot.level) : 0
+                  color: Qt.rgba(root.contentForeground.r, root.contentForeground.g, root.contentForeground.b, historySlot.measured ? 1 : 0.4)
+                  radius: Style.space(1)
+                }
+                Rectangle {
+                  id: powerLine
+                  anchors.bottom: parent.bottom
+                  width: parent.width
+                  height: Style.space(3)
+                  color: Qt.rgba(root.contentForeground.r, root.contentForeground.g, root.contentForeground.b, 0.15)
+                  Rectangle {
+                    width: parent.width * Math.min(1, Math.max(0, historySlot.plugged / 3600))
+                    height: parent.height
+                    color: root.contentForeground
+                  }
+                }
+              }
+            }
+          }
+
+          Row {
+            id: historySummary
+            width: parent.width
+            spacing: Style.space(20)
+            InfoPair {
+              width: (historySummary.width - historySummary.spacing) / 2
+              label: Commons.I18n.t("power.active24h")
+              value: Model.historyDuration(Model.field(root.batteryHistory, "activeSeconds"), Commons.I18n.numberFormatter())
+            }
+            InfoPair {
+              width: (historySummary.width - historySummary.spacing) / 2
+              label: Commons.I18n.t("power.used24h")
+              value: Commons.I18n.formatNumber(Math.round(Number(Model.field(root.batteryHistory, "usedPercent") || 0))) + "%"
             }
           }
         }
@@ -432,26 +525,23 @@ Panel {
           spacing: Style.space(10)
 
           PanelSectionHeader {
-            text: Commons.I18n.t("power.powerProfile")
+            text: Commons.I18n.t("power.modeTitle")
             foreground: root.contentForeground
             fontFamily: root.contentFontFamily
           }
 
-          Row {
+          Column {
             id: profileRow
             width: parent.width
             spacing: Style.space(6)
-
-            readonly property real cellWidth: Model.sequenceLength(root.profiles) > 0
-              ? (width - spacing * (Model.sequenceLength(root.profiles) - 1)) / Model.sequenceLength(root.profiles)
-              : 0
 
             Repeater {
               model: root.profiles
               Button {
                 required property var modelData
                 required property int index
-                width: profileRow.cellWidth
+                width: profileRow.width
+                leftAlign: true
                 iconText: root.profileIcon(String(modelData))
                 iconSize: Style.font.title
                 text: Model.profileLabel(modelData, Commons.I18n.translator())
