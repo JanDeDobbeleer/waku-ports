@@ -45,6 +45,10 @@ uses its own home, `state\home`, not your user profile.
 | Wi-Fi | the engine's `Network` service behind `qs.compat.Networking`: networks, signal, saved-network connect, radio switch. A new network or password opens Windows' Wi-Fi settings; disconnect and forget use `netsh` |
 | Audio, Bluetooth, battery | the engine's Pipewire, Bluetooth and UPower modules; the audio panel ends with a link to the Windows volume mixer; the power panel's profiles are the Windows power modes (`PowerProfiles`) |
 
+The power panel shows battery health and recent usage when the engine and battery provide them.
+Active time is Windows' active-state time, not necessarily screen-on time. Changing the power mode
+applies it to both battery and plugged-in operation.
+
 Brightness controls use waku's selected Windows brightness source. They are unavailable when the
 engine cannot control a display; per-monitor brightness is not supported. If you already have a
 custom `state\home\.config\nomarchy\shell.json`, add `{"id":"nomarchy.controls"}` after the tray in its bar layout
