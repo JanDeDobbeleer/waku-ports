@@ -42,7 +42,7 @@ uses its own home, `state\home`, not your user profile.
 | Theme switcher | Nomarchy themes (`themes\<name>\`, each with `colors.toml` and a generated `shell.toml`). Picking one saves its name and the shell reads that folder, so colours change live. Style > Wallpaper colors generates a theme from the current wallpaper (`tools\wallpaper-theme.ps1`) and updates it when the wallpaper or Windows light/dark mode changes |
 | Background switcher | the images of the current wallpaper's folder (or `NOMARCHY_WALLPAPER_DIR`); a choice calls the engine's `Wallpapers.setWallpaper`, the service Celeste's port uses. It also sets the lock screen picture unless the service is told not to |
 | Emoji, clipboard | Windows' own panels, opened by `tools\winkeys.ps1` (clipboard history must be on in Windows settings) |
-| Wi-Fi | the engine's `Network` service behind `qs.compat.Networking`: networks, signal, saved-network connect, radio switch. A new network or password opens Windows' Wi-Fi settings; disconnect and forget use `netsh` |
+| Wi-Fi | the engine's `Network` service behind `qs.compat.Networking`: scan, connect, disconnect, forget and radio switch. New personal networks accept a passphrase; hidden scan results accept an SSID. Enterprise sign-in opens Windows' Wi-Fi settings |
 | Audio, Bluetooth, battery | the engine's Pipewire, Bluetooth and UPower modules; the audio panel ends with a link to the Windows volume mixer; the power panel's profiles are the Windows power modes (`PowerProfiles`) |
 
 The power panel shows battery health and recent usage when the engine and battery provide them.
@@ -102,7 +102,10 @@ wallpaper) and the dock.
 
 - Not verified on screen: the look of the bar, menu and both switchers; applying a background (only a
   call with the current wallpaper was tried); Win+. / Win+V from the hotkeys; Wi-Fi with a real adapter.
-- Wi-Fi: no password entry and no profile creation; the engine joins saved networks only.
+- Wi-Fi: hidden networks can be entered when the adapter reports a hidden scan result. Enterprise
+  setup and other hidden networks use the Windows Wi-Fi settings button. Constrained connectivity
+  can indicate a captive portal, but Windows'
+  connectivity level is only a hint and may also indicate a proxy or other restriction.
 - The audio input meter is empty (`PwNodePeakMonitor` is a stub). The weather widget needs `curl` and
   network access (wttr.in).
 - The tooltip logs "Binding loop detected for property contentWidth" (engine `PopupWindow`).

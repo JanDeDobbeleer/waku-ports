@@ -11,6 +11,8 @@ QtObject {
         WifiClientDisconnected,
         WifiClientFailed,
         WifiAuthFailed,
-        WifiNotFound
+        WifiNotFound,
+        WifiAccessDenied,
+        WifiUnsupportedAuth
     }
 }

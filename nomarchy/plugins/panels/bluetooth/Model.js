@@ -83,6 +83,22 @@ function bluetoothSinkMatchesDevice(node, device) {
   return label !== "" && text.indexOf(label) !== -1
 }
 
+function bluetoothOutputId(outputs, device) {
+  if (!hasHumanName(device)) return ""
+  var label = deviceLabel(device).toLowerCase()
+  var found = ""
+  var list = toArray(outputs)
+  for (var i = 0; i < list.length; i++) {
+    var output = list[i]
+    if (!output || !output.id) continue
+    var name = String(output.name || "").trim().toLowerCase()
+    if (name !== label && name.indexOf("(" + label + ")") === -1) continue
+    if (found) return ""
+    found = String(output.id)
+  }
+  return found
+}
+
 function sortedByLabel(devices) {
   var list = toArray(devices)
   list.sort(function(a, b) { return deviceLabel(a).localeCompare(deviceLabel(b)) })
@@ -174,6 +190,7 @@ if (typeof module !== "undefined") {
     nodeProps: nodeProps,
     nodeText: nodeText,
     bluetoothSinkMatchesDevice: bluetoothSinkMatchesDevice,
+    bluetoothOutputId: bluetoothOutputId,
     sortedByLabel: sortedByLabel,
     deviceRow: deviceRow,
     deviceLists: deviceLists,

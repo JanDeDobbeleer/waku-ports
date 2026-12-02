@@ -50,7 +50,10 @@ QtObject {
             required property var modelData
             name: WifiDeviceItemUtils.networkName(modelData)
             signalStrength: WifiDeviceItemUtils.signalStrength(modelData)
-            security: WifiDeviceItemUtils.secured(modelData) ? WifiSecurityType.Wpa : WifiSecurityType.Open
+            security: WifiDeviceItemUtils.enterprise(modelData) ? WifiSecurityType.Wpa2Eap
+                : WifiDeviceItemUtils.owe(modelData) ? WifiSecurityType.Owe
+                : WifiDeviceItemUtils.secured(modelData) ? WifiSecurityType.Wpa : WifiSecurityType.Open
+            hidden: WifiDeviceItemUtils.hidden(modelData)
             connected: WifiDeviceItemUtils.connected(modelData)
             known: WifiDeviceItemUtils.known(modelData)
         }

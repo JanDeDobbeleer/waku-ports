@@ -11,6 +11,16 @@ function load(file) {
 }
 
 const favorites = load("plugins/menu/Favorites.js")
+const bluetooth = load("plugins/panels/bluetooth/Model.js")
+const buds = { name: "Travel Buds" }
+assert.equal(bluetooth.bluetoothOutputId([{ id: "1", name: "Headphones (Travel Buds)" }], buds), "1")
+assert.equal(bluetooth.bluetoothOutputId([{ id: "1", name: "Speakers" }], buds), "")
+assert.equal(bluetooth.bluetoothOutputId([{ id: "1", name: "Travel Buds" }, { id: "2", name: "Headphones (Travel Buds)" }], buds), "")
+assert.equal(bluetooth.bluetoothOutputId([{ id: "1", name: "Travel Buds Other" }], buds), "")
+const wifiUtils = load("modules/qs/compat/WifiDeviceItemUtils.js")
+assert.equal(wifiUtils.enterprise({ enterprise: true }), true)
+assert.equal(wifiUtils.owe({ owe: true }), true)
+assert.equal(wifiUtils.hidden({ hidden: true }), true)
 const values = value => Array.from(value)
 assert.deepEqual(values(favorites.parse('["terminal","browser","terminal","unknown"]', [])), ["terminal", "browser"])
 assert.deepEqual(values(favorites.parse("[]", ["browser"])), [])
