@@ -44,6 +44,7 @@ Panel {
   function cancelPasswordPrompt(): void {
     passwordSsid = ""
     passwordText = ""
+    hiddenSsidText = ""
   }
 
   // Live connection details from the engine's Network service and the netprobe tool.
@@ -105,6 +106,7 @@ Panel {
   property string failureReason: ""
   property string passwordSsid: ""
   property string passwordText: ""
+  property string hiddenSsidText: ""
 
   // ConnectionFailReason values as a plain object, so Model.js helpers stay
   // pure JS and Node-testable.
@@ -113,7 +115,9 @@ Panel {
     WifiAuthTimeout: ConnectionFailReason.WifiAuthTimeout,
     WifiNetworkLost: ConnectionFailReason.WifiNetworkLost,
     WifiClientDisconnected: ConnectionFailReason.WifiClientDisconnected,
-    WifiClientFailed: ConnectionFailReason.WifiClientFailed
+    WifiClientFailed: ConnectionFailReason.WifiClientFailed,
+    WifiAccessDenied: ConnectionFailReason.WifiAccessDenied,
+    WifiUnsupportedAuth: ConnectionFailReason.WifiUnsupportedAuth
   })
 
   // True while any wifi action is mid-flight. Rows
@@ -153,7 +157,7 @@ Panel {
   }
 
   function toggleNetwork(): void {
-    if (!networkManagerAvailable) return
+    if (!networkManagerAvailable || S.Network.wifiSwitching) return
     Networking.wifiEnabled = !Networking.wifiEnabled
     Qt.callLater(function() { root.refresh(true) })
   }
@@ -182,25 +186,26 @@ Panel {
   }
 
   // j/k across the sections that are on screen: header switch, captive-portal
-  // button, then the Wi-Fi list (which scrolls row by row before it leaves).
+  // button, the Wi-Fi list and Windows settings.
   function moveFocus(dy: int): void {
     var order = []
     if (headerActionCount > 0) order.push("header")
-    if (hasCaptivePortal) order.push("portal")
+    if (showPortalAction) order.push("portal")
     if (Model.arrayLength(wifiNetworks) > 0) order.push("wifi")
+    if (wifiStationAvailable) order.push("settings")
     if (order.length === 0) return
 
     var at = order.indexOf(focusSection)
     if (at < 0) {
       focusSection = order[0]
-    } else if (focusSection === "wifi" && (dy > 0 || selectedIndex > 0)) {
+    } else if (focusSection === "wifi" && ((dy > 0 && selectedIndex < Model.arrayLength(wifiNetworks) - 1) || (dy < 0 && selectedIndex > 0))) {
       selectByDelta(dy)
       return
     } else {
       focusSection = order[Math.max(0, Math.min(order.length - 1, at + (dy > 0 ? 1 : -1)))]
     }
     if (focusSection === "header") headerIndex = 0
-    else if (focusSection === "wifi" && selectedIndex < 0) selectedIndex = 0
+    else if (focusSection === "wifi") selectedIndex = dy < 0 ? Model.arrayLength(wifiNetworks) - 1 : 0
     wifiActionFocused = false
   }
 
@@ -241,9 +246,9 @@ Panel {
       refresh(true)
       selectedIndex = Model.arrayLength(wifiNetworks) > 0 ? 0 : -1
       wifiActionFocused = false
-      focusSection = hasCaptivePortal ? "portal" : (Model.arrayLength(wifiNetworks) > 0 ? "wifi" : "header")
+      focusSection = showPortalAction ? "portal" : (Model.arrayLength(wifiNetworks) > 0 ? "wifi" : "header")
       headerIndex = 0
-      cursorActive = hasCaptivePortal
+      cursorActive = showPortalAction
     } else {
       // Drop a restart armed by this open: without it a close/reopen inside
       // the 100ms window reuses the running timer and re-enables the scanner
@@ -282,7 +287,7 @@ Panel {
     if (Model.arrayLength(wifiNetworks) === 0) {
       selectedIndex = -1
       wifiActionFocused = false
-      if (focusSection === "wifi") focusSection = hasCaptivePortal ? "portal" : "header"
+      if (focusSection === "wifi") focusSection = showPortalAction ? "portal" : "header"
     } else if (passwordSsid !== "") {
       let passwordIndex = wifiIndexForSsid(passwordSsid)
       if (passwordIndex >= 0) {
@@ -340,7 +345,7 @@ Panel {
     // connectedWifiNetwork when handed null, so a row left stale by scan churn
     // would otherwise tear down whatever is connected now instead.
     if (Model.field(net, "connected")) { disconnectRow(Model.field(net, "ssid")); return }
-    if (requiresCredentials(Model.field(net, "security")) && !Model.field(net, "known")) { openPasswordPrompt(Model.field(net, "ssid")); return }
+    if (Model.field(net, "hidden") || (requiresCredentials(Model.field(net, "security")) && !Model.field(net, "known"))) { openPasswordPrompt(Model.field(net, "ssid")); return }
     connectDirectly(Model.field(net, "ssid"))
   }
 
@@ -380,6 +385,7 @@ Panel {
   }, connectivityChecksEnabled)
   readonly property bool hasCaptivePortal: connectivity === "portal"
   readonly property bool restricted: hasCaptivePortal || connectivity === "limited"
+  readonly property bool showPortalAction: restricted
   readonly property string icon: Model.connectionIcon(kind, signalStrength, connectivity)
   // Keyed on the device rather than the SSID: on an OWE transition-mode
   // network the listed network comes and goes with every scan while the link
@@ -390,11 +396,11 @@ Panel {
 
   onConnectionKeyChanged: Qt.callLater(checkConnectivity)
   onConnectivityChecksEnabledChanged: Qt.callLater(checkConnectivity)
-  onHasCaptivePortalChanged: {
-    if (hasCaptivePortal && opened && passwordSsid === "") {
+  onShowPortalActionChanged: {
+    if (showPortalAction && opened && passwordSsid === "") {
       focusSection = "portal"
       cursorActive = true
-    } else if (!hasCaptivePortal && focusSection === "portal") {
+    } else if (!showPortalAction && focusSection === "portal") {
       focusSection = headerActionCount > 0 ? "header" : "wifi"
       headerIndex = 0
     }
@@ -409,10 +415,15 @@ Panel {
   }
 
   function openCaptivePortal(): void {
-    if (!hasCaptivePortal) return
+    if (!showPortalAction) return
     // Explicit user action only, and a fixed HTTP URL: let the browser handle
     // the redirect without trusting portal input.
     Qt.openUrlExternally(Model.captivePortalUrl)
+    close()
+  }
+
+  function openWifiSettings(): void {
+    Quickshell.execDetached(["explorer.exe", "ms-settings:network-wifi"])
     close()
   }
 
@@ -625,12 +636,12 @@ Panel {
     // Safety net: if onExited never fires (process death, signal handler
     // throws, etc.), clear the busy state so the row doesn't get stuck on
     // "Connecting…" / "Disconnecting…" forever.
-    actionTimeout.restart()
+    if (actionKind !== "") actionTimeout.restart()
   }
 
   function clearNetworkAction(): void {
     actionTimeout.stop()
-    if (actionKind === "connect") passwordSsid = ""
+    if (actionKind === "connect") cancelPasswordPrompt()
     failureSsid = ""
     failureReason = ""
     actionSsid = ""
@@ -671,6 +682,10 @@ Panel {
     runNetworkAction("connect", networkForSsid(ssid), function(network: var): void { network.connectWithPsk(passphrase) })
   }
 
+  function connectHidden(ssid: string, hiddenName: string, passphrase: string): void {
+    runNetworkAction("connect", networkForSsid(ssid), function(network: var): void { network.connectHidden(hiddenName, passphrase) })
+  }
+
   function disconnect(network: var): void {
     runNetworkAction("disconnect", network || connectedWifiNetwork, function(net: var): void { net.disconnect() })
   }
@@ -708,6 +723,14 @@ Panel {
     function onSsidChanged() { root.updateDetails(root.windowsStatus()) }
     function onIpAddressChanged() { root.updateDetails(root.windowsStatus()) }
     function onWifiChanged() { root.updateDetails(root.windowsStatus()) }
+    function onWifiConnectionSucceeded(ssid: string) {
+      if (root.actionKind === "connect" && root.actionSsid === ssid) root.clearNetworkAction()
+    }
+    function onWifiOperationFinished(operation: string, ssid: string, success: bool) {
+      if (root.actionKind !== operation || root.actionSsid !== ssid) return
+      if (!success) root.failNetworkAction(root.networkForSsid(ssid), ConnectionFailReason.WifiClientFailed)
+      else if (operation === "forget") root.clearNetworkAction()
+    }
   }
 
   // Pulls everything we want about the active route's interface in one shot.
@@ -875,6 +898,7 @@ Panel {
         if (root.cursorActive) {
           if (root.focusSection === "header") root.activateHeader()
           else if (root.focusSection === "portal") root.openCaptivePortal()
+          else if (root.focusSection === "settings") root.openWifiSettings()
           else root.activateSelected()
         }
       }
@@ -921,6 +945,7 @@ Panel {
             id: powerSwitch
             visible: root.canToggleWifi
             checked: Networking.wifiEnabled
+            enabled: !S.Network.wifiSwitching
             hasCursor: root.toggleHeaderHasCursor
             foreground: root.contentForeground
             Layout.alignment: Qt.AlignVCenter
@@ -974,6 +999,7 @@ Panel {
             textFormat: Text.PlainText
             width: parent.width
             text: {
+              if (S.Network.wifiSwitchError !== "") return S.Network.wifiSwitchError
               // The sign-in button right below already says what a portal needs.
               if (root.hasCaptivePortal) return ""
               if (root.restricted) return Commons.I18n.t("network.limitedAccessHeader")
@@ -987,7 +1013,7 @@ Panel {
               return ""
             }
             visible: text !== ""
-            color: root.restricted ? root.contentUrgent : Qt.darker(root.contentForeground, 1.4)
+            color: root.restricted || S.Network.wifiSwitchError !== "" ? root.contentUrgent : Qt.darker(root.contentForeground, 1.4)
             font.family: root.contentFontFamily
             font.pixelSize: Style.font.caption
             font.bold: true
@@ -1000,7 +1026,7 @@ Panel {
 
       Button {
         id: portalAction
-        visible: root.hasCaptivePortal
+        visible: root.showPortalAction
         width: parent.width
         text: Commons.I18n.t("network.openCaptivePortal")
         iconText: "󰏌"
@@ -1137,6 +1163,19 @@ Panel {
           }
         }
       }
+
+      Button {
+        visible: root.wifiStationAvailable
+        width: parent.width
+        text: Commons.I18n.t("network.wifiSettings")
+        foreground: root.contentForeground
+        fontFamily: root.contentFontFamily
+        leftAlign: true
+        bordered: true
+        hasCursor: root.cursorActive && root.focusSection === "settings"
+        onHovered: function(on) { if (on) { root.cursorActive = true; root.focusSection = "settings" } }
+        onClicked: root.openWifiSettings()
+      }
     }
     }
   }
@@ -1153,6 +1192,7 @@ Panel {
 
     readonly property bool isConnected: net && Model.field(net, "connected")
     readonly property bool isKnown: !!(net && Model.field(net, "known"))
+    readonly property bool isHidden: !!(net && Model.field(net, "hidden"))
     readonly property bool requiresCredentials: net ? root.requiresCredentials(Model.field(net, "security")) : false
     readonly property bool canForget: root.canForgetNetwork(net)
     readonly property bool isSelected: root.focusSection === "wifi" && root.selectedIndex === index
@@ -1171,8 +1211,11 @@ Panel {
     readonly property bool isPasswordOpen: root.passwordSsid !== "" && root.passwordSsid === (net ? row.ssid : "")
 
     function submitCredentials(): void {
-      if (!net || root.busy || root.passwordText.length === 0) return
-      root.connectWithPassphrase(row.ssid, root.passwordText)
+      if (!net || root.busy || (row.requiresCredentials && root.passwordText.length === 0)) return
+      if (isHidden) {
+        if (root.hiddenSsidText.length === 0) return
+        root.connectHidden(row.ssid, root.hiddenSsidText, root.passwordText)
+      } else root.connectWithPassphrase(row.ssid, root.passwordText)
     }
 
     Connections {
@@ -1246,7 +1289,7 @@ Panel {
           root.disconnectRow(row.ssid)
           return
         }
-        if (row.requiresCredentials && !row.isKnown) {
+        if (row.isHidden || (row.requiresCredentials && !row.isKnown)) {
           root.openPasswordPrompt(row.ssid)
           return
         }
@@ -1387,8 +1430,25 @@ Panel {
       anchors.leftMargin: Style.space(10)
       anchors.rightMargin: Style.space(10)
       anchors.topMargin: Style.space(4)
-      implicitHeight: pwField.implicitHeight + Style.spacing.rowGap
+      implicitHeight: pwField.implicitHeight + Style.spacing.rowGap + (row.isHidden ? ssidField.implicitHeight + Style.spacing.rowGap : 0)
       height: implicitHeight
+
+      TextField {
+        id: ssidField
+        visible: row.isHidden && !row.isBusy && !row.isFailed
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        placeholderText: Commons.I18n.t("network.hiddenSsid")
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        foreground: root.contentForeground
+        text: row.isPasswordOpen ? root.hiddenSsidText : ""
+        onTextChanged: if (row.isPasswordOpen && text !== root.hiddenSsidText) root.hiddenSsidText = text
+        onAccepted: row.requiresCredentials ? pwField.forceActiveFocus() : row.submitCredentials()
+        Keys.onEscapePressed: root.cancelPasswordPrompt()
+        onVisibleChanged: if (visible) Qt.callLater(forceActiveFocus)
+      }
 
       TextField {
         id: pwField
@@ -1412,8 +1472,8 @@ Panel {
         onTextChanged: if (row.isPasswordOpen && text !== root.passwordText) root.passwordText = text
         Keys.onEscapePressed: root.cancelPasswordPrompt()
 
-        onVisibleChanged: if (visible) Qt.callLater(forceActiveFocus)
-        Component.onCompleted: if (visible) Qt.callLater(forceActiveFocus)
+        onVisibleChanged: if (visible && !row.isHidden) Qt.callLater(forceActiveFocus)
+        Component.onCompleted: if (visible && !row.isHidden) Qt.callLater(forceActiveFocus)
       }
 
       BorderSurface {
@@ -1432,7 +1492,7 @@ Panel {
           anchors.fill: parent
           horizontalAlignment: Text.AlignHCenter
           verticalAlignment: Text.AlignVCenter
-          text: row.isFailed ? Commons.I18n.t("network.wrongPassword") : Commons.I18n.t("network.connecting")
+          text: row.isFailed ? root.failureReason : Commons.I18n.t("network.connecting")
           color: row.isFailed ? root.contentUrgent : root.contentForeground
           font.family: root.contentFontFamily
           font.pixelSize: Style.font.bodySmall
@@ -1447,7 +1507,7 @@ Panel {
         visible: !row.isBusy && !row.isFailed
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        enabled: row.net && pwField.text.length > 0
+        enabled: row.net && (!row.requiresCredentials || pwField.text.length > 0) && (!row.isHidden || root.hiddenSsidText.length > 0)
         iconText: "󰄬"
         tooltipText: Commons.I18n.t("network.connect")
         foreground: root.contentForeground

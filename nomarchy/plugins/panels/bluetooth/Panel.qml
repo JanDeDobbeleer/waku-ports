@@ -3,7 +3,6 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Quickshell
 import Quickshell.Bluetooth
-import Quickshell.Services.Pipewire
 import qs.Ui
 import qs.Commons
 import qs.Commons as Commons
@@ -37,7 +36,6 @@ Panel {
   // A scan is queued: set when the panel opens and by the Scan button, cleared when it starts.
   property bool scanWanted: false
   readonly property var devices: Model.values(Bluetooth.devices)
-  readonly property var pipewireNodes: Model.values(Pipewire.nodes)
   property var pendingAudioOutputDevice: null
   property int pendingAudioOutputAttempts: 0
 
@@ -195,28 +193,6 @@ Panel {
     return rows[index].section === "known" ? Commons.I18n.t("bluetooth.paired") : Commons.I18n.t("bluetooth.available")
   }
 
-  function audioSinks(): var {
-    var sinks = []
-    for (let i = 0; i < Model.arrayLength(pipewireNodes); i++) {
-      let node = pipewireNodes[i]
-      if (node && Model.field(node, "isSink") && !Model.field(node, "isStream")) sinks.push(node)
-    }
-    return sinks
-  }
-
-  function bluetoothAudioSink(device: var): var {
-    var sinks = audioSinks()
-    for (let i = 0; i < Model.arrayLength(sinks); i++) {
-      if (Model.bluetoothSinkMatchesDevice(sinks[i], device)) return sinks[i]
-    }
-    return null
-  }
-
-  function setDefaultAudioSink(sink: var): void {
-    if (!sink) return
-    Pipewire.preferredDefaultAudioSink = sink
-  }
-
   function scheduleAudioOutputSwitch(device: var): void {
     pendingAudioOutputDevice = {
       address: device && Model.field(device, "address") ? Model.field(device, "address") : "",
@@ -230,9 +206,8 @@ Panel {
   function switchPendingAudioOutput(): void {
     if (!pendingAudioOutputDevice) return
 
-    var sink = bluetoothAudioSink(pendingAudioOutputDevice)
-    if (sink) {
-      setDefaultAudioSink(sink)
+    var outputId = Model.bluetoothOutputId(S.AudioOutput.devices, pendingAudioOutputDevice)
+    if (outputId && S.AudioOutput.setDefaultDevice(outputId)) {
       pendingAudioOutputDevice = null
       audioSwitchTimer.stop()
       return

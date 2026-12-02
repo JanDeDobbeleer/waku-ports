@@ -299,6 +299,7 @@ function wifiRow(network) {
   return {
     connected: !!network.connected,
     known: !!network.known,
+    hidden: !!network.hidden,
     ssid: network.name || "",
     signal: Math.round((network.signalStrength || 0) * 100),
     security: network.security
@@ -349,6 +350,8 @@ function networkFailureReason(reason, needsCredentials, reasons, tr) {
   if (reason === r.WifiNetworkLost) return t("network.networkLost", "Network lost")
   if (reason === r.WifiClientDisconnected) return t("network.disconnected", "Disconnected")
   if (reason === r.WifiClientFailed) return t("network.connectionFailed", "Connection failed")
+  if (reason === r.WifiAccessDenied) return t("network.wifiAccessDenied", "Wi-Fi access denied. Check Windows location permissions.")
+  if (reason === r.WifiUnsupportedAuth) return t("network.unsupportedAuthentication", "Authentication is not supported. Use Windows Wi-Fi settings.")
   return t("network.failedToConnect", "Failed to connect")
 }
 

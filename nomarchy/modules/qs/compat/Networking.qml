@@ -20,12 +20,14 @@ Singleton {
     }
     readonly property bool wifiHardwareEnabled: S.Network.wifiAvailable
 
-    // Windows reports connectivity itself; there is nothing to probe.
-    readonly property int connectivity: S.Network.available && S.Network.kind !== "none"
-        ? NetworkConnectivity.Full : NetworkConnectivity.None
-    readonly property bool canCheckConnectivity: false
-    property bool connectivityCheckEnabled: false
-    function checkConnectivity() {}
+    // Constrained or local access may indicate a portal, but does not confirm one.
+    readonly property int connectivity: !S.Network.available ? NetworkConnectivity.Unknown
+        : S.Network.connectivity === 3 ? NetworkConnectivity.Full
+        : S.Network.connectivity === 2 ? NetworkConnectivity.Limited
+        : S.Network.connectivity === 1 ? NetworkConnectivity.Limited : NetworkConnectivity.None
+    readonly property bool canCheckConnectivity: true
+    property bool connectivityCheckEnabled: true
+    function checkConnectivity() { S.Network.refreshConnectivity() }
 
     property WifiDeviceItem wifi: WifiDeviceItem {}
 
